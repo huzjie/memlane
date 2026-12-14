@@ -1,0 +1,28 @@
+{
+  "name": "pinned_prefs",
+  "title": "置顶偏好档",
+  "description": "用户画像类偏好永不衰减。称呼、语言、时区、硬禁忌这类信息一旦写错就会持续惹人烦，所以钉死在事实层、不做时间衰减。",
+  "weights": {
+    "relevance": 0.5,
+    "decay": 0.0,
+    "claim": 0.5
+  },
+  "recall": {
+    "budget_tokens": 700,
+    "limit": 10,
+    "claim_budget_ratio": 0.65,
+    "strategy": "claim_first"
+  },
+  "decay": {
+    "kind": "none",
+    "half_life_seconds": 31536000,
+    "floor": 0.99,
+    "_note": "kind=none 时半衰期不参与计算，但契约要求为正数，填 365 天占位"
+  },
+  "gc": {
+    "orphan_grace_seconds": 15552000,
+    "keep_recent_per_scope": 300,
+    "dry_run": true
+  },
+  "pin_claims": true
+}

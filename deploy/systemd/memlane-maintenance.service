@@ -1,0 +1,38 @@
+[Unit]
+Description=memlane hourly maintenance (ledger verify + health)
+Documentation=https://github.com/huzjie/memlane
+After=memlane.service
+
+[Service]
+Type=oneshot
+User=memlane
+Group=memlane
+WorkingDirectory=/opt/memlane
+
+# 1. 校验账本链。断了立刻从 journal 里定位
+ExecStart=/opt/memlane/venv/bin/python -m memlane ledger verify \
+    --config /var/lib/memlane/memlane.json
+
+# 2. 记录 head_digest 到 syslog，作为外部锚点
+#    万一整个数据目录被人重写，日志里的历史 head 还能证明它变了
+ExecStartPost=/bin/sh -c '/opt/memlane/venv/bin/python -m memlane ledger verify \
+    --config /var/lib/memlane/memlane.json --json \
+    | /opt/memlane/venv/bin/python -c "import json,sys; \
+        d=json.load(sys.stdin); print(\"head=\", d.get(\"head_digest\"))" \
+    | logger -t memlane-head'
+
+# 3. 探活
+ExecStartPost=/usr/bin/curl -fsS --max-time 3 http://127.0.0.1:8765/health
+
+TimeoutStartSec=120
+
+# 加固（比主服务更严：只需要读数据 + 写到 stdout）
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/var/lib/memlane
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

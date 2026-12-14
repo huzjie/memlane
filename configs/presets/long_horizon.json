@@ -1,0 +1,9 @@
+{
+  "name": "long_horizon",
+  "title": "长周期偏好档",
+  "description": "半衰期拉到一个季度，衰减压到很低的下限。适合长期陪伴型助手：三五个月前的口味、称呼、禁忌都不该被冲掉。",
+  "weights": {"relevance": 0.60, "decay": 0.20, "claim": 0.20},
+  "recall": {"budget_tokens": 1600, "limit": 16, "claim_budget_ratio": 0.45, "strategy": "hybrid"},
+  "decay": {"kind": "power", "half_life_seconds": 7776000, "floor": 0.20},
+  "gc": {"orphan_grace_seconds": 2592000, "keep_recent_per_scope": 400, "dry_run": true}
+}

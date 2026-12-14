@@ -1,0 +1,4 @@
+{"text": "部署只能安排在周二或周四。", "expect": {"key": "deploy.window", "value": "thursday"}}
+{"text": "别在周五发版，出了事没人管。", "expect": {"key": "deploy.forbidden_day", "value": "friday"}}
+{"text": "发版时间改到周四下午。", "expect": {"key": "deploy.window", "value": "thursday"}}
+{"text": "周末和节假日一律不许上线。", "expect": {"key": "deploy.forbidden_day", "value": "weekend"}}

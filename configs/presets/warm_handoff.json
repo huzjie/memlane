@@ -1,0 +1,9 @@
+{
+  "name": "warm_handoff",
+  "title": "交接班档",
+  "description": "长半衰期 + 高事实权重 + 中等预算。给多班次人机协同场景：上一班的结论要能稳稳交给下一班，但原话细节不必全带走。",
+  "weights": {"relevance": 0.60, "decay": 0.18, "claim": 0.22},
+  "recall": {"budget_tokens": 1300, "limit": 12, "claim_budget_ratio": 0.48, "strategy": "claim_first"},
+  "decay": {"kind": "power", "half_life_seconds": 12096000, "floor": 0.18},
+  "gc": {"orphan_grace_seconds": 1209600, "keep_recent_per_scope": 250, "dry_run": true}
+}

@@ -1,0 +1,106 @@
+# memlane + 可选的 nginx 前置
+#
+# ┌─ 三条硬约束，违反了会出问题 ──────────────────────────┐
+# │ 1. volumes 必须是本地目录，不能是 NFS（WAL 会失效）    │
+# │ 2. 不要起多个 memlane 副本（SQLite 单写者）           │
+# │ 3. ports 前加 127.0.0.1（不然会监听所有网卡）         │
+# └─────────────────────────────────────────────────────┘
+
+services:
+  memlane:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    image: memlane:1.0.0
+    container_name: memlane
+    restart: unless-stopped
+
+    # 只对本机暴露。对外请走下面的 nginx
+    ports:
+      - "127.0.0.1:8765:8765"
+
+    volumes:
+      # 必须是本地目录。用 named volume 也可以，但不要用 NFS/CIFS
+      - ./data:/data
+
+    environment:
+      - TZ=Asia/Shanghai
+      - PYTHONHASHSEED=0
+
+    # 初始化（只在首次运行需要）。用 docker compose run --rm 执行：
+    #   docker compose run --rm memlane init --dir /data
+    command: ["serve", "--config", "/data/memlane.json",
+              "--host", "0.0.0.0", "--port", "8765"]
+
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/health', timeout=2)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "1.0"
+        reservations:
+          memory: 128M
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    security_opt:
+      - no-new-privileges:true
+    read_only: false      # /data 需要写。其他路径已经是只读的
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+
+  # 可选：对外暴露时用这个，带 basic auth 和 TLS
+  nginx:
+    image: nginx:1.25-alpine
+    container_name: memlane-nginx
+    restart: unless-stopped
+    depends_on:
+      memlane:
+        condition: service_healthy
+    ports:
+      - "8443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./htpasswd:/etc/nginx/htpasswd:ro
+      - ./certs:/etc/nginx/certs:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # 可选：每小时校验账本 + 每天备份
+  maintenance:
+    image: memlane:1.0.0
+    container_name: memlane-maintenance
+    restart: "no"
+    depends_on:
+      - memlane
+    volumes:
+      - ./data:/data
+      - ./backup:/backup
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        echo "[$(date -Iseconds)] verify ledger"
+        python -m memlane ledger verify --config /data/memlane.json
+        if [ -f /data/data/memlane.db ]; then
+          echo "[$(date -Iseconds)] backup"
+          sqlite3 /data/data/memlane.db ".backup '/backup/memlane-$(date +%F).db'" || \
+            cp /data/data/memlane.db "/backup/memlane-$(date +%F).db"
+          cp /data/data/journal.jsonl "/backup/journal-$(date +%F).jsonl" 2>/dev/null || true
+          find /backup -name 'memlane-*.db' -mtime +30 -delete
+          find /backup -name 'journal-*.jsonl' -mtime +30 -delete
+        fi

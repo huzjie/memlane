@@ -1,0 +1,10 @@
+{
+  "name": "strict_audit",
+  "title": "强审计档",
+  "description": "所有写入都带显式幂等键，GC 永久 dry-run。适合金融、医疗等需要逐条追责的场景：只允许人确认后才真删。",
+  "weights": {"relevance": 0.60, "decay": 0.15, "claim": 0.25},
+  "recall": {"budget_tokens": 1400, "limit": 14, "claim_budget_ratio": 0.40, "strategy": "hybrid"},
+  "decay": {"kind": "exponential", "half_life_seconds": 15552000, "floor": 0.15},
+  "gc": {"orphan_grace_seconds": 7776000, "keep_recent_per_scope": 1000, "dry_run": true},
+  "require_idempotency_key": true
+}

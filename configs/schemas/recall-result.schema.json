@@ -1,0 +1,50 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://memlane.dev/schemas/recall-result.schema.json",
+  "title": "Memlane Recall Result",
+  "description": "一次召回的完整输出。包含条目、被丢弃项及原因、命中的事实、以及可直接拼进提示词的渲染文本。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["items", "strategy", "budget_tokens", "used_tokens"],
+  "properties": {
+    "query": {"type": "string"},
+    "strategy": {"type": "string", "enum": ["hybrid", "recency", "claim_first"]},
+    "budget_tokens": {"type": "integer", "minimum": 0},
+    "used_tokens": {"type": "integer", "minimum": 0},
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "text", "score"],
+        "properties": {
+          "id": {"type": "string"},
+          "kind": {"type": "string"},
+          "text": {"type": "string"},
+          "score": {"type": "number"},
+          "degraded": {"type": "string", "enum": ["full", "sentence", "truncated"]},
+          "created_at": {"type": "string"},
+          "why": {"type": "string"}
+        }
+      }
+    },
+    "claims": {
+      "type": "array",
+      "items": {"type": "object"}
+    },
+    "dropped": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "reason"],
+        "properties": {
+          "id": {"type": "string"},
+          "reason": {"type": "string", "enum": ["budget", "limit", "stale", "duplicate"]}
+        }
+      }
+    },
+    "text": {"type": "string", "description": "render('markdown') 的结果，可直接拼到提示词里"},
+    "trace_id": {"type": "string"}
+  }
+}

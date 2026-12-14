@@ -1,0 +1,24 @@
+include README.md
+include LICENSE
+include CHANGELOG.md
+include CONTRIBUTING.md
+include SECURITY.md
+include AGENTS.md
+include pyproject.toml
+include setup.cfg
+include Makefile
+
+recursive-include memlane *.py
+recursive-include memlane py.typed
+recursive-include configs *.json
+recursive-include docs *.md
+
+# 明确排除
+prune tests
+prune examples
+prune tools
+prune deploy
+prune corpora
+prune data
+global-exclude *.pyc
+global-exclude __pycache__

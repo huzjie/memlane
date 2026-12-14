@@ -1,0 +1,9 @@
+{
+  "name": "balanced",
+  "title": "均衡默认档",
+  "description": "相关性与时效性五五开，适合通用对话助手。事实层占可见预算三分之一，其余给原始记录。",
+  "weights": {"relevance": 0.65, "decay": 0.25, "claim": 0.10},
+  "recall": {"budget_tokens": 1200, "limit": 12, "claim_budget_ratio": 0.35, "strategy": "hybrid"},
+  "decay": {"kind": "exponential", "half_life_seconds": 2592000, "floor": 0.05},
+  "gc": {"orphan_grace_seconds": 604800, "keep_recent_per_scope": 200, "dry_run": true}
+}

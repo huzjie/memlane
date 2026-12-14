@@ -1,0 +1,6 @@
+{"text": "以后都用中文跟我说话，别整英文了。", "expect": {"key": "pref.language.code", "value": "zh"}}
+{"text": "我更喜欢简洁的回答方式，别一次给我两千字。", "expect": {"key": "pref.style.rule", "value": "简洁"}}
+{"text": "回复不要超过三段。", "expect": {"key": "constraint.avoid", "value": "超过三段"}}
+{"text": "时间一律显示成北京时间。", "expect": {"key": "pref.timezone", "value": "Asia/Shanghai"}}
+{"text": "以后有事直接发我企业微信。", "expect": {"key": "pref.channel", "value": "wecom"}}
+{"text": "我不想收到每日推送，只在失败时才通知我。", "expect": null}

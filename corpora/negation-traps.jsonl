@@ -1,0 +1,5 @@
+{"text": "Go 1.22 起就不用循环变量了。", "expect": {"key": "stack.runtime.version", "value": "go 1.22"}}
+{"text": "Rust 从 2021 起就不用 extern crate 了。", "expect": null}
+{"text": "以后别再用 MySQL 了。", "expect": {"key": "stack.avoid.database", "value": "mysql"}}
+{"text": "不要用 SQLite 存生产数据。", "expect": {"key": "stack.avoid.database", "value": "sqlite"}}
+{"text": "我们不再用 Oracle 了。", "expect": {"key": "stack.avoid.database", "value": "oracle"}}

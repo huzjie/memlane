@@ -1,0 +1,9 @@
+{
+  "name": "support_desk",
+  "title": "客服工单档",
+  "description": "短半衰期、强 GC。工单会话生命周期通常只有几天，过期信息留着只会污染判断；同时保留最近若干条做兜底。",
+  "weights": {"relevance": 0.70, "decay": 0.22, "claim": 0.08},
+  "recall": {"budget_tokens": 800, "limit": 8, "claim_budget_ratio": 0.30, "strategy": "recency"},
+  "decay": {"kind": "exponential", "half_life_seconds": 259200, "floor": 0.02},
+  "gc": {"orphan_grace_seconds": 86400, "keep_recent_per_scope": 60, "dry_run": false}
+}

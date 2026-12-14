@@ -1,0 +1,38 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://memlane.dev/schemas/eval-case.schema.json",
+  "title": "Memlane Eval Case",
+  "description": "评测用例。写入若干原子后，断言抽出的事实、不该出现的干扰项、以及召回是否命中。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "input"],
+  "properties": {
+    "name": {"type": "string", "minLength": 1, "maxLength": 120},
+    "note": {"type": "string"},
+    "input": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"type": "string", "minLength": 1}
+    },
+    "expect_claims": {
+      "type": "object",
+      "additionalProperties": {"type": "string"},
+      "description": "key -> 期望值；比较前会做归一化"
+    },
+    "expect_absent": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "不该被抽出的 key 列表"
+    },
+    "expect_recall": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "召回结果中必须出现的关键子串"
+    },
+    "expect_no_recall": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "召回结果中不得出现的关键子串"
+    }
+  }
+}

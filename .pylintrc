@@ -1,0 +1,44 @@
+[MASTER]
+ignore=CVS
+persistent=yes
+load-plugins=
+
+[MESSAGES CONTROL]
+disable=
+    missing-module-docstring,
+    missing-class-docstring,
+    missing-function-docstring,
+    too-few-public-methods,
+    duplicate-code,
+    fixme
+
+[BASIC]
+good-names=i,j,k,ex,Run,_,id,db,e,fn,re,ip,c
+
+[FORMAT]
+max-line-length=100
+
+[DESIGN]
+max-args=9
+max-attributes=15
+max-bool-expr=6
+max-branches=18
+max-locals=22
+max-parents=9
+max-public-methods=40
+max-returns=10
+max-statements=70
+min-public-methods=0
+
+[SIMILARITIES]
+min-similarity-lines=8
+ignore-comments=yes
+ignore-docstrings=yes
+
+[TYPECHECK]
+generated-members=
+
+[REPORTS]
+output-format=text
+reports=yes
+score=yes

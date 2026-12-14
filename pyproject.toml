@@ -1,0 +1,68 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "memlane"
+version = "1.0.0"
+description = "Agent long-term memory layer: claim-based writes, append-only ledger, zero dependencies"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "memlane maintainers" }]
+keywords = [
+    "ai", "agent", "memory", "llm", "long-term-memory",
+    "sqlite", "append-only", "audit-log", "rag-alternative",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Database :: Database Engines/Servers",
+    "Typing :: Typed",
+]
+# 刻意留空：零第三方依赖是这个项目的核心约束。
+# tools/check_deps.py 会扫 AST 强制这一点，CI 里跑。
+dependencies = []
+
+[project.optional-dependencies]
+# 只有一个可选依赖：构建 wheel 用
+build = ["build>=1.0"]
+
+[project.urls]
+Homepage = "https://github.com/huzjie/memlane"
+Documentation = "https://github.com/huzjie/memlane/tree/main/docs"
+Repository = "https://github.com/huzjie/memlane"
+Issues = "https://github.com/huzjie/memlane/issues"
+Changelog = "https://github.com/huzjie/memlane/blob/main/CHANGELOG.md"
+
+[project.scripts]
+memlane = "memlane.cli.main:main"
+
+[tool.setuptools]
+packages = [
+    "memlane",
+    "memlane.contract",
+    "memlane.store",
+    "memlane.ledger",
+    "memlane.compiler",
+    "memlane.runtime",
+    "memlane.evals",
+    "memlane.bridges",
+    "memlane.cli",
+]
+
+[tool.setuptools.package-data]
+memlane = ["py.typed"]
+
+[tool.setuptools.exclude-package-data]
+# 测试和示例不进包
+"*" = ["tests/*", "examples/*", "tools/*"]

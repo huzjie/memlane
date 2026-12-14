@@ -1,0 +1,9 @@
+{
+  "name": "edge_offline",
+  "title": "边缘离线档",
+  "description": "最小预算、最小保留量、纯 recency。跑在端侧设备上时磁盘和内存都是稀缺资源，只留最近几十条。",
+  "weights": {"relevance": 0.60, "decay": 0.30, "claim": 0.10},
+  "recall": {"budget_tokens": 600, "limit": 6, "claim_budget_ratio": 0.30, "strategy": "recency"},
+  "decay": {"kind": "exponential", "half_life_seconds": 172800, "floor": 0.0},
+  "gc": {"orphan_grace_seconds": 43200, "keep_recent_per_scope": 40, "dry_run": false}
+}

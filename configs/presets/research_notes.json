@@ -1,0 +1,27 @@
+{
+  "name": "research_notes",
+  "title": "研究笔记档",
+  "description": "大预算、低衰减、高记录权重。研究型会话的价值在原文细节，事实提炼只作为导航；能塞就多塞。",
+  "weights": {
+    "relevance": 0.72,
+    "decay": 0.13,
+    "claim": 0.15
+  },
+  "recall": {
+    "budget_tokens": 2400,
+    "limit": 20,
+    "claim_budget_ratio": 0.25,
+    "strategy": "hybrid"
+  },
+  "decay": {
+    "kind": "none",
+    "half_life_seconds": 31536000,
+    "floor": 0.3,
+    "_note": "kind=none 时半衰期不参与计算，但契约要求为正数，填 365 天占位"
+  },
+  "gc": {
+    "orphan_grace_seconds": 5184000,
+    "keep_recent_per_scope": 800,
+    "dry_run": true
+  }
+}

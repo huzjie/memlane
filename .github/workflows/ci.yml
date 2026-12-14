@@ -1,0 +1,177 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test (Python ${{ matrix.python }} on ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.9 是声明的最低版本；3.13 是当时的最新
+        python: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+        os: [ubuntu-latest]
+        include:
+          # Windows 和 macOS 各测一个版本，保证跨平台
+          - python: "3.11"
+            os: windows-latest
+          - python: "3.11"
+            os: macos-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Show Python version
+        run: python -V
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Run doctor
+        run: |
+          python -m memlane init --dir ./ci-data
+          python -m memlane doctor --config ./ci-data/memlane.json
+
+      - name: Run eval cases
+        run: python -m memlane eval --cases configs/eval-cases.json
+
+      - name: Run all examples
+        shell: bash
+        run: |
+          set -e
+          for f in examples/*.py; do
+            echo "::group::$f"
+            python "$f"
+            echo "::endgroup::"
+          done
+
+  lint:
+    name: Lint & Architecture
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Zero-dependency guard
+        run: python tools/check_deps.py
+
+      - name: Layer direction guard
+        run: python tools/check_layers.py --graph
+
+      - name: Preset validation
+        run: python tools/check_presets.py
+
+      - name: Rules doc is in sync
+        # docs/reference/rules.md 由 rules.py 生成。改了规则忘了重生成，
+        # 读者就会照着不存在的规则写提示词。这一步专门防这个。
+        run: python tools/gen_rules_doc.py --check
+
+      - name: Byte-compile all sources
+        run: python -m compileall -q memlane tests tools examples
+
+      - name: Check for stray print in library code
+        run: |
+          # 生产代码不应该有裸 print（应该走日志或返回结构化数据）
+          # 排除 docstring 里的示例
+          if grep -rn '^\s*print(' memlane/ --include='*.py' | grep -v '"""' ; then
+            echo "::error::发现生产代码里有 print()，请改用返回值或日志"
+            exit 1
+          fi
+          echo "OK"
+
+      - name: Check no TODO/FIXME left in production
+        run: |
+          if grep -rn 'TODO\|FIXME\|XXX' memlane/ --include='*.py'; then
+            echo "::warning::生产代码里有 TODO/FIXME"
+          fi
+          echo "OK (warning only)"
+
+  health:
+    name: Health check
+    runs-on: ubuntu-latest
+    needs: [test, lint]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Full healthcheck
+        run: python tools/healthcheck.py
+
+      - name: Audit report
+        run: python tools/audit_report.py --md | tee audit.md
+
+      - name: Upload audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-report
+          path: audit.md
+          retention-days: 30
+
+  docker:
+    name: Docker build
+    runs-on: ubuntu-latest
+    needs: [lint]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: |
+          docker build -f deploy/docker/Dockerfile -t memlane:ci .
+
+      - name: Smoke test
+        run: |
+          docker run -d --name memlane-ci -v /tmp/ml:/data memlane:ci \
+            sh -c "python -m memlane init --dir /data && \
+                   python -m memlane serve --config /data/memlane.json \
+                     --host 0.0.0.0 --port 8765"
+          sleep 3
+          docker exec memlane-ci python -c \
+            "import urllib.request; \
+             print(urllib.request.urlopen('http://127.0.0.1:8765/health').read().decode())"
+          docker stop memlane-ci
+          docker rm memlane-ci
+
+  helm:
+    name: Helm lint
+    runs-on: ubuntu-latest
+    needs: [lint]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.14.0
+
+      - name: Lint chart
+        run: helm lint deploy/helm/memlane
+
+      - name: Template chart
+        run: |
+          helm template test deploy/helm/memlane > /tmp/rendered.yaml
+          python -c "
+          import sys
+          text = open('/tmp/rendered.yaml').read()
+          assert 'kind: StatefulSet' in text, '缺少 StatefulSet'
+          assert 'replicas: 1' in text, '必须 1 副本'
+          assert 'ReadWriteOnce' in text, '必须 RWO'
+          print('helm template OK, %d bytes' % len(text))
+          "

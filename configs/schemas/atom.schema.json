@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://memlane.dev/schemas/atom.schema.json",
+  "title": "Memlane Atom",
+  "description": "不可变原始记录。append-only，追责的唯一凭据。tombstone 后正文清空但 digest 保留。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "kind", "body", "scope_key", "created_at"],
+  "properties": {
+    "id": {"type": "string", "description": "blake2b 16 字节 hex，32 字符"},
+    "kind": {"type": "string", "enum": ["utterance", "observation", "decision", "note", "system"]},
+    "status": {"type": "string", "enum": ["live", "tombstoned"], "default": "live"},
+    "body": {"type": "string", "maxLength": 20000},
+    "scope_key": {"type": "string"},
+    "created_at": {"type": "string", "description": "参与 digest 计算，同秒同文也会得到不同 id"},
+    "tokens": {"type": "integer", "minimum": 0, "description": "约算 token 数 = 字符数 / 1.6"},
+    "digest": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"type": "string"},
+        "ref": {"type": ["string", "null"]}
+      }
+    },
+    "meta": {"type": "object"}
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://memlane.dev/schemas/receipt.schema.json",
+  "title": "Memlane Receipt",
+  "description": "账本回执。seq 单调递增，prev_digest 串联成链，任何一条被篡改都会让后续校验失败。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["seq", "action", "scope_key", "stamp", "digest"],
+  "properties": {
+    "seq": {"type": "integer", "minimum": 1},
+    "action": {
+      "type": "string",
+      "enum": ["remember", "set_claim", "supersede", "retract", "forget", "gc", "session", "migrate"]
+    },
+    "scope_key": {"type": "string"},
+    "idempotency_key": {"type": ["string", "null"]},
+    "prev_digest": {"type": ["string", "null"], "pattern": "^([0-9a-f]{32})?$"},
+    "effect": {"type": "object"},
+    "detail": {"type": "object"},
+    "stamp": {"type": "string"},
+    "digest": {"type": "string", "pattern": "^[0-9a-f]{32}$"}
+  }
+}

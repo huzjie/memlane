@@ -1,0 +1,39 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "memlane.fullname" . }}-config
+  labels:
+    {{- include "memlane.labels" . | nindent 4 }}
+data:
+  memlane.json: |
+    {
+      "instance_id": {{ .Values.config.instanceId | quote }},
+      "db_path": "data/memlane.db",
+      "journal_path": "data/journal.jsonl",
+      "tenant": {{ .Values.config.tenant | quote }},
+      "subject": {{ .Values.config.subject | quote }},
+      "stream": {{ .Values.config.stream | quote }},
+      "recall_budget": {{ .Values.config.recall.budgetTokens }},
+      "recall_limit": {{ .Values.config.recall.limit }},
+      "recall_strategy": {{ .Values.config.recall.strategy | quote }},
+      "w_relevance": {{ .Values.config.weights.relevance }},
+      "w_decay": {{ .Values.config.weights.decay }},
+      "w_claim": {{ .Values.config.weights.claim }},
+      "decay": {
+        "kind": {{ .Values.config.decay.kind | quote }},
+        "half_life_seconds": {{ .Values.config.decay.halfLifeSeconds }},
+        "floor": {{ .Values.config.decay.floor }}
+      },
+      "auto_extract": {{ .Values.config.extract.auto }},
+      "extract_domain": {{ .Values.config.extract.domain | quote }},
+      "min_confidence": {{ .Values.config.extract.minConfidence }},
+      "journal_fsync": {{ .Values.config.journal.fsync }},
+      "rotate_bytes": {{ .Values.config.journal.rotateBytes }},
+      "gc_dry_run": {{ .Values.config.gc.dryRun }},
+      "gc_max_atoms_per_scope": {{ .Values.config.gc.maxAtomsPerScope }},
+      "gc_min_age_days": {{ .Values.config.gc.minAgeDays }},
+      "notes": [
+        "managed by helm release {{ .Release.Name }}",
+        "weights 三者和必须为 1：{{ .Values.config.weights.relevance }} + {{ .Values.config.weights.decay }} + {{ .Values.config.weights.claim }}"
+      ]
+    }

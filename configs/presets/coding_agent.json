@@ -1,0 +1,9 @@
+{
+  "name": "coding_agent",
+  "title": "编码智能体档",
+  "description": "预算收紧、事实优先。编码场景一次上下文预算很贵，宁可少给但必须准；事实层占一半预算，因为技术选型和部署约束是硬约束。",
+  "weights": {"relevance": 0.55, "decay": 0.10, "claim": 0.35},
+  "recall": {"budget_tokens": 900, "limit": 10, "claim_budget_ratio": 0.50, "strategy": "claim_first"},
+  "decay": {"kind": "step", "half_life_seconds": 86400, "floor": 0.10},
+  "gc": {"orphan_grace_seconds": 259200, "keep_recent_per_scope": 120, "dry_run": true}
+}

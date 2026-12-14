@@ -1,0 +1,76 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://memlane.dev/schemas/config.schema.json",
+  "title": "Memlane Runtime Config",
+  "description": "memlane.config.json 的完整结构约束。未知字段一律报错，避免拼写错误被静默忽略。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["db_path", "journal_path", "instance_id"],
+  "properties": {
+    "db_path": {"type": "string", "minLength": 1, "description": "SQLite 数据库文件路径"},
+    "journal_path": {"type": "string", "minLength": 1, "description": "JSONL 账本文件路径"},
+    "archive_dir": {"type": "string", "description": "滚动归档目录，默认与 journal 同级的 archive/"},
+    "instance_id": {"type": "string", "minLength": 1, "maxLength": 128, "description": "实例标识，参与默认幂等键计算"},
+    "weights": {"$ref": "#/definitions/weights"},
+    "recall": {"$ref": "#/definitions/recall"},
+    "decay": {"$ref": "#/definitions/decay"},
+    "gc": {"$ref": "#/definitions/gc"},
+    "journal": {"$ref": "#/definitions/journal"},
+    "default_scope": {"type": "string", "description": "CLI 未指定 --scope 时使用的默认作用域"},
+    "enforce_tenant_isolation": {"type": "boolean", "default": false},
+    "require_idempotency_key": {"type": "boolean", "default": false},
+    "pin_claims": {"type": "boolean", "default": false},
+    "batch_size": {"type": "integer", "minimum": 1, "maximum": 10000, "default": 200},
+    "verbose": {"type": "boolean", "default": false}
+  },
+  "definitions": {
+    "weights": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["relevance", "decay", "claim"],
+      "properties": {
+        "relevance": {"type": "number", "minimum": 0, "maximum": 1},
+        "decay": {"type": "number", "minimum": 0, "maximum": 1},
+        "claim": {"type": "number", "minimum": 0, "maximum": 1}
+      }
+    },
+    "recall": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "budget_tokens": {"type": "integer", "minimum": 64, "maximum": 100000},
+        "limit": {"type": "integer", "minimum": 1, "maximum": 500},
+        "claim_budget_ratio": {"type": "number", "minimum": 0, "maximum": 1},
+        "strategy": {"type": "string", "enum": ["hybrid", "recency", "claim_first"]}
+      }
+    },
+    "decay": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": {"type": "string", "enum": ["exponential", "power", "step", "none"]},
+        "half_life_seconds": {"type": "integer", "minimum": 0},
+        "floor": {"type": "number", "minimum": 0, "maximum": 0.99}
+      }
+    },
+    "gc": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "orphan_grace_seconds": {"type": "integer", "minimum": 0},
+        "keep_recent_per_scope": {"type": "integer", "minimum": 0},
+        "dry_run": {"type": "boolean"}
+      }
+    },
+    "journal": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_entries_per_segment": {"type": "integer", "minimum": 100},
+        "max_bytes_per_segment": {"type": "integer", "minimum": 4096},
+        "fsync": {"type": "boolean"}
+      }
+    }
+  }
+}

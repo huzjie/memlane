@@ -1,0 +1,67 @@
+{{- if .Values.verify.enabled }}
+{{- /*
+每小时校验账本链。
+
+为什么值得单独一个 cron：链校验是 O(n)，跑在请求路径上会拖慢召回。
+但完全不跑就发现不了"数据被静默改过"。折中是每小时后台跑一次。
+*/}}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "memlane.fullname" . }}-verify
+  labels:
+    {{- include "memlane.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.verify.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        metadata:
+          labels:
+            {{- include "memlane.selectorLabels" . | nindent 12 }}
+            job: verify
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+          containers:
+            - name: verify
+              image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              command:
+                - python
+                - -m
+                - memlane
+                - ledger
+                - verify
+                - --config
+                - /config/memlane.json
+              volumeMounts:
+                - name: data
+                  mountPath: /data
+                - name: config
+                  mountPath: /config
+                  readOnly: true
+              resources:
+                requests: {cpu: 50m, memory: 64Mi}
+                limits: {cpu: 200m, memory: 256Mi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: data-{{ include "memlane.fullname" . }}-0
+            - name: config
+              configMap:
+                name: {{ include "memlane.fullname" . }}-config
+{{- end }}

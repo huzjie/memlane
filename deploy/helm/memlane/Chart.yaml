@@ -1,0 +1,26 @@
+apiVersion: v2
+name: memlane
+description: |
+  Agent long-term memory layer. Zero dependencies, single-file SQLite storage,
+  append-only chained-hash ledger.
+
+  ⚠️ 本 chart 强制 replicas=1 且 volume 为 ReadWriteOnce。
+  SQLite 是单写者，多副本会同时写同一文件导致锁死。
+  需要横向扩展请按 tenant 分片，每个分片一个 release。
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+keywords:
+  - ai
+  - memory
+  - agent
+  - llm
+  - sqlite
+home: https://github.com/huzjie/memlane
+sources:
+  - https://github.com/huzjie/memlane
+maintainers:
+  - name: memlane maintainers
+    email: huzjie@example.com
+annotations:
+  category: AI

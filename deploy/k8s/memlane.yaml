@@ -1,0 +1,287 @@
+# memlane 的 K8s 部署清单
+#
+# ⚠️ 三个"必须"，都是硬约束：
+#   1. replicas: 1        —— SQLite 单写者，多副本会锁死
+#   2. ReadWriteOnce      —— ReadWriteMany 通常是 NFS，WAL 会失效
+#   3. StatefulSet        —— 需要稳定身份绑定 PVC
+#
+# 多租户要横向扩展 → 按 tenant 分片，每个分片一个 StatefulSet。
+# 见文件末尾的说明。
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: memlane
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: memlane-config
+  namespace: memlane
+data:
+  memlane.json: |
+    {
+      "instance_id": "memlane-prod",
+      "db_path": "data/memlane.db",
+      "journal_path": "data/journal.jsonl",
+      "tenant": "acme",
+      "subject": "default",
+      "stream": "default",
+      "recall_budget": 1200,
+      "recall_limit": 20,
+      "recall_strategy": "hybrid",
+      "w_relevance": 0.65,
+      "w_decay": 0.25,
+      "w_claim": 0.10,
+      "decay": {
+        "kind": "exponential",
+        "half_life_seconds": 2592000,
+        "floor": 0.05
+      },
+      "auto_extract": true,
+      "min_confidence": 0.55,
+      "journal_fsync": true,
+      "rotate_bytes": 8388608,
+      "verify_on_open": false,
+      "gc_dry_run": true,
+      "gc_max_atoms_per_scope": 20000,
+      "gc_min_age_days": 90,
+      "notes": [
+        "gc_dry_run 保持 true：删除需要人工确认",
+        "decay 用指数半衰 30 天：通用对话场景"
+      ]
+    }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: memlane
+  namespace: memlane
+  labels:
+    app: memlane
+spec:
+  type: ClusterIP
+  selector:
+    app: memlane
+  ports:
+    - name: http
+      port: 8765
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: memlane
+  namespace: memlane
+spec:
+  # ⚠️ 必须是 1。多副本会同时写同一个 SQLite 文件
+  replicas: 1
+  serviceName: memlane
+  selector:
+    matchLabels:
+      app: memlane
+  template:
+    metadata:
+      labels:
+        app: memlane
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8765"
+        prometheus.io/path: "/health"
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: memlane
+          image: registry.example.com/memlane:1.0.0
+          imagePullPolicy: IfNotPresent
+          args:
+            - serve
+            - --config
+            - /config/memlane.json
+            - --host
+            - 0.0.0.0
+            - --port
+            - "8765"
+          ports:
+            - name: http
+              containerPort: 8765
+              protocol: TCP
+          env:
+            - name: TZ
+              value: Asia/Shanghai
+            - name: PYTHONHASHSEED
+              value: "0"
+            - name: PYTHONUNBUFFERED
+              value: "1"
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: config
+              mountPath: /config
+              readOnly: true
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            failureThreshold: 30
+            periodSeconds: 2
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: config
+          configMap:
+            name: memlane-config
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        # ⚠️ 必须 ReadWriteOnce。RWX 基本都是 NFS，WAL 在 NFS 上不可靠
+        accessModes: ["ReadWriteOnce"]
+        # ⚠️ 必须是本地盘。云厂商的"标准"存储类通常是网络盘
+        storageClassName: local-path
+        resources:
+          requests:
+            storage: 10Gi
+---
+# 每小时校验账本。链断了就立刻发现，而不是等下次读数据时才发现
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: memlane-verify
+  namespace: memlane
+spec:
+  schedule: "17 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            fsGroup: 10001
+          containers:
+            - name: verify
+              image: registry.example.com/memlane:1.0.0
+              command: ["python", "-m", "memlane", "ledger", "verify",
+                        "--config", "/config/memlane.json"]
+              volumeMounts:
+                - name: data
+                  mountPath: /data
+                - name: config
+                  mountPath: /config
+                  readOnly: true
+              resources:
+                requests: {cpu: 50m, memory: 64Mi}
+                limits:   {cpu: 200m, memory: 256Mi}
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: data-memlane-0
+            - name: config
+              configMap:
+                name: memlane-config
+---
+# 每天凌晨备份。备份前用 sqlite3 的在线 .backup，保证一致性
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: memlane-backup
+  namespace: memlane
+spec:
+  schedule: "23 3 * * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            fsGroup: 10001
+          containers:
+            - name: backup
+              image: registry.example.com/memlane:1.0.0
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -eu
+                  STAMP=$(date +%F)
+                  OUT=/backup/memlane-$STAMP.db
+                  python - <<'PY'
+                  import sqlite3, os, datetime
+                  src = "/data/data/memlane.db"
+                  dst = "/backup/memlane-%s.db" % datetime.date.today()
+                  con = sqlite3.connect(src)
+                  con.execute("VACUUM INTO ?", (dst,))
+                  con.close()
+                  print("backup ->", dst, os.path.getsize(dst), "bytes")
+                  PY
+                  cp /data/data/journal.jsonl /backup/journal-$STAMP.jsonl || true
+                  find /backup -name 'memlane-*.db' -mtime +30 -delete
+                  find /backup -name 'journal-*.jsonl' -mtime +30 -delete
+              volumeMounts:
+                - name: data
+                  mountPath: /data
+                - name: backup
+                  mountPath: /backup
+              resources:
+                requests: {cpu: 50m, memory: 128Mi}
+                limits:   {cpu: 500m, memory: 512Mi}
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: data-memlane-0
+            - name: backup
+              persistentVolumeClaim:
+                claimName: memlane-backup
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: memlane-backup
+  namespace: memlane
+spec:
+  accessModes: ["ReadWriteMany"]     # 备份盘可以用 RWX
+  storageClassName: backup-nfs
+  resources:
+    requests:
+      storage: 50Gi

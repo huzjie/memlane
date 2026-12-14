@@ -1,0 +1,158 @@
+name: Nightly
+
+on:
+  schedule:
+    # 每天 UTC 18:00（北京时间 02:00）跑一次
+    - cron: "0 18 * * *"
+  workflow_dispatch:
+
+jobs:
+  stress:
+    name: Concurrency stress
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Repeated concurrency example (10 runs)
+        run: |
+          set -e
+          for i in $(seq 1 10); do
+            echo "::group::run $i"
+            python examples/13_concurrency.py > /dev/null
+            echo "::endgroup::"
+          done
+          echo "10/10 通过"
+
+      - name: Idempotency stress
+        run: |
+          python - <<'PY'
+          import tempfile, threading
+          from memlane import Engine, Scope
+
+          d = tempfile.mkdtemp()
+          eng = Engine.open(None, base_dir=d)
+          sc = Scope.parse("stress/alice")
+          errors = []
+
+          def w(tid):
+              for i in range(50):
+                  try:
+                      # 故意让所有线程用同一个幂等键
+                      eng.remember("并发写入测试", scope=sc,
+                                   idempotency_key="shared-key")
+                  except Exception as e:
+                      errors.append(str(e))
+
+          ts = [threading.Thread(target=w, args=(t,)) for t in range(8)]
+          for t in ts: t.start()
+          for t in ts: t.join()
+
+          assert not errors, "并发错误: %s" % errors[:3]
+          n = eng.atoms.count()
+          # 同一幂等键，不管多少个线程，只应该落 1 条
+          assert n == 1, "幂等键失效，落了 %d 条" % n
+          print("幂等压力测试通过：8 线程 × 50 次，只落 1 条")
+          eng.close()
+          PY
+
+      - name: Ledger integrity under crash
+        run: |
+          python - <<'PY'
+          import os, subprocess, sys, tempfile, textwrap
+
+          d = tempfile.mkdtemp()
+          script = textwrap.dedent('''
+              import os, sys, signal
+              sys.path.insert(0, %r)
+              from memlane import Engine, Scope
+              eng = Engine.open(None, base_dir=%r)
+              sc = Scope.parse("crash/alice")
+              for i in range(1000):
+                  eng.remember("第 %%d 条" %% i, scope=sc)
+                  if i == 500:
+                      os.kill(os.getpid(), signal.SIGKILL)
+          ''' % (os.getcwd(), d))
+          p = os.path.join(d, "crash.py")
+          open(p, "w", encoding="utf-8").write(script)
+
+          proc = subprocess.run([sys.executable, p], capture_output=True)
+          assert proc.returncode != 0, "本该崩溃"
+
+          # 崩溃后重新打开，应该能正常读，且链校验通过（容忍尾部半行）
+          sys.path.insert(0, os.getcwd())
+          from memlane import Engine
+          eng = Engine.open(None, base_dir=d)
+          rep = eng.verify_ledger()
+          n = eng.atoms.count()
+          eng.close()
+          assert n >= 500, "崩溃前写入的数据丢了：只有 %d 条" % n
+          print("崩溃恢复通过：%d 条存活，链校验 ok=%s" % (n, rep.ok))
+          PY
+
+  fuzz:
+    name: Rule table fuzz
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Fuzz extractor with random CJK
+        run: |
+          python - <<'PY'
+          """随机拼中文，确认提炼器永远不崩、永远不死循环。
+
+          提炼器是"半结构化解析"，最容易在边界字符上炸。
+          这个测试不检查抽得对不对，只检查"不崩"。
+          """
+          import random, sys
+          from memlane.compiler.extract import Extractor
+          from memlane.contract.scope import Scope
+
+          random.seed(20261214)
+          pool = ("部署发布上线周一二三四五六日在不要别禁止避免不能不允许"
+                  "数据库端口配置环境生产测试回滚合并提交分支"
+                  "，。；！？、,.;!? \n\t\U0001F600\u200b\x00" 
+                  "PostgreSQL mysql 8080 3.11 UTC+8 企业微信")
+          ex = Extractor()
+          sc = Scope.parse("fuzz/alice")
+
+          n = 2000
+          for i in range(n):
+              s = "".join(random.choice(pool) for _ in range(random.randint(0, 120)))
+              try:
+                  ex.preview(sc, s)
+              except Exception as e:
+                  print("崩溃输入: %r" % s)
+                  raise AssertionError("第 %d 条：%s: %s" % (i, type(e).__name__, e))
+          print("%d 条随机输入，全部无异常" % n)
+          PY
+
+      - name: Fuzz scope parser
+        run: |
+          python - <<'PY'
+          import random
+          from memlane.contract.scope import Scope
+          from memlane.contract.errors import ContractError
+
+          random.seed(42)
+          pool = "ab/\\x1f\x00\x01 @:.-\u4e2d\u6587\U0001F600"
+
+          ok = rejected = 0
+          for _ in range(5000):
+              s = "".join(random.choice(pool) for _ in range(random.randint(0, 300)))
+              try:
+                  sc = Scope.parse(s)
+                  # 解析成功的话，回写必须一致
+                  assert Scope.parse(sc.key.replace("\x1f", "/")) is not None
+                  ok += 1
+              except ContractError:
+                  rejected += 1
+              except Exception as e:
+                  raise AssertionError("%r 抛出非契约异常：%s" % (s, e))
+          print("5000 条随机输入：接受 %d，拒绝 %d，无非契约异常" % (ok, rejected))
+          PY

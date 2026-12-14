@@ -1,0 +1,10 @@
+{
+  "name": "multi_tenant",
+  "title": "多租户 SaaS 档",
+  "description": "作用域按租户硬隔离，GC 短周期高频跑。给托管型产品用：单个实例上同时服务成百上千个租户，靠 Scope 三段式隔离，不靠分库。",
+  "weights": {"relevance": 0.66, "decay": 0.24, "claim": 0.10},
+  "recall": {"budget_tokens": 1000, "limit": 10, "claim_budget_ratio": 0.35, "strategy": "hybrid"},
+  "decay": {"kind": "exponential", "half_life_seconds": 1209600, "floor": 0.03},
+  "gc": {"orphan_grace_seconds": 172800, "keep_recent_per_scope": 100, "dry_run": false},
+  "enforce_tenant_isolation": true
+}

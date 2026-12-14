@@ -1,0 +1,142 @@
+[
+  {
+    "name": "db-choice",
+    "scope": "eval/subject-db",
+    "notes": "技术选型：MySQL 换到 PostgreSQL。第一句先立 MySQL，第二句明确改口，验证 supersede 链。",
+    "turns": [
+      {"text": "我们后端数据库用 MySQL 8，跑在主从架构上"},
+      {"text": "算了，还是改回 PostgreSQL 吧，MySQL 的 JSON 支持太弱了"}
+    ],
+    "expect_claims": [{"key": "stack.database", "value": "postgresql"}],
+    "expect_recall": ["PostgreSQL"]
+  },
+  {
+    "name": "deploy-window-negation",
+    "scope": "eval/subject-neg",
+    "notes": "易踩坑：同一句里既有「只在周四」又有「不要周一」，不能被整句否定带跑",
+    "turns": [
+      {"text": "线上部署只在周四，不要周一动生产，周一有财务对账"}
+    ],
+    "expect_claims": [{"key": "deploy.window", "value": "thursday"}]
+  },
+  {
+    "name": "window-change-verb",
+    "scope": "eval/subject-verb",
+    "notes": "「改到周二」这种动词必须能识别，否则用户改期后记忆不更新",
+    "turns": [
+      {"text": "原定周四上线，现在改到周二了"}
+    ],
+    "expect_claims": [{"key": "deploy.window", "value": "tuesday"}]
+  },
+  {
+    "name": "language-pref",
+    "scope": "eval/subject-lang",
+    "notes": "语言偏好归一：中文 / 汉语 / Chinese 都归到 zh（BCP-47）",
+    "turns": [
+      {"text": "以后都用中文跟我说话，别整英文了"}
+    ],
+    "expect_claims": [{"key": "pref.language.code", "value": "zh"}]
+  },
+  {
+    "name": "runtime-version",
+    "scope": "eval/subject-runtime",
+    "notes": "运行时版本必须整块抠成「python 3.11」，只留 python 或只留 3 都是错的",
+    "turns": [
+      {"text": "这个项目锁死 Python 3.11，别升到 3.12，有些 C 扩展还没编好"}
+    ],
+    "expect_claims": [{"key": "stack.runtime.version", "value": "python 3.11"}],
+    "expect_recall": ["3.11"]
+  },
+  {
+    "name": "timezone-pref",
+    "scope": "eval/subject-tz",
+    "notes": "时区归一：北京时间 / UTC+8 / 东八区 都归到 Asia/Shanghai",
+    "turns": [
+      {"text": "所有时间都按北京时间显示"}
+    ],
+    "expect_claims": [{"key": "pref.timezone", "value": "Asia/Shanghai"}]
+  },
+  {
+    "name": "negation-only",
+    "scope": "eval/subject-onlyneg",
+    "notes": "纯否定句只能落一条 forbidden_day，绝不能产出正向 deploy.window。这条是防止「不加区分地见到否定就丢」和「不加区分地见到否定就收」两种错误。",
+    "turns": [
+      {"text": "别在周五下午发布，那时候没人接报警"}
+    ],
+    "expect_claims": [{"key": "deploy.avoid.forbidden_day", "value": "friday"}],
+    "expect_absent": ["周五下午发布,那时候没人接报警"]
+  },
+  {
+    "name": "multi-fact-single-sentence",
+    "scope": "eval/subject-multi",
+    "notes": "一句话里两个事实，都要抽出来，都不能串味",
+    "turns": [
+      {"text": "数据库用 PostgreSQL，服务端口定在 8080"}
+    ],
+    "expect_claims": [
+      {"key": "stack.database", "value": "postgresql"},
+      {"key": "config.port", "value": 8080}
+    ]
+  },
+  {
+    "name": "no-false-positive",
+    "scope": "eval/subject-chat",
+    "notes": "日常闲聊不该产出事实。宁可漏，不可错。",
+    "turns": [
+      {"text": "今天天气还不错，下午出去转了转"},
+      {"text": "刚吃完午饭有点困"}
+    ],
+    "expect_absent": ["thursday", "postgresql", "8080"]
+  },
+  {
+    "name": "cross-sentence-value",
+    "scope": "eval/subject-cross",
+    "notes": "易踩坑：值不能跨分句粘起来，否则会抽出「不要周五上线,也不要周末」这种怪物",
+    "turns": [
+      {"text": "不要周五上线，也不要周末"}
+    ],
+    "expect_absent": ["周五上线,也不要周末"]
+  },
+  {
+    "name": "supersede-chain",
+    "scope": "eval/subject-chain",
+    "notes": "改期链：周三 → 周四 → 周五，current 必须是周五",
+    "turns": [
+      {"text": "部署安排在周三"},
+      {"text": "改到周四"},
+      {"text": "改到周五"}
+    ],
+    "expect_claims": [{"key": "deploy.window", "value": "friday"}]
+  },
+  {
+    "name": "channel-pref",
+    "scope": "eval/subject-channel",
+    "notes": "通知渠道归一：企业微信 → wecom",
+    "turns": [
+      {"text": "有异常直接发我企业微信，别发邮件"}
+    ],
+    "expect_claims": [{"key": "pref.channel", "value": "wecom"}]
+  },
+  {
+    "name": "stale-vs-fresh",
+    "scope": "eval/subject-stale",
+    "notes": "反复改口后只认最后一条，且旧值仍在 history 里（不删只标 superseded）",
+    "turns": [
+      {"text": "数据库一开始用 SQLite"},
+      {"text": "小规模够用了，还是 SQLite 吧"},
+      {"text": "不行，并发上来扛不住，换成 PostgreSQL"}
+    ],
+    "expect_claims": [{"key": "stack.database", "value": "postgresql"}],
+    "expect_recall": ["PostgreSQL"]
+  },
+  {
+    "name": "scope-isolation",
+    "scope": "eval/subject-iso",
+    "notes": "基线用例：单作用域单事实，确认最朴素的路径没问题",
+    "turns": [
+      {"text": "数据库用 PostgreSQL"}
+    ],
+    "expect_claims": [{"key": "stack.database", "value": "postgresql"}],
+    "expect_recall": ["PostgreSQL"]
+  }
+]

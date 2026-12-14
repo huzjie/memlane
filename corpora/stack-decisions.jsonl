@@ -1,0 +1,7 @@
+{"text": "这个服务后端统一用 PostgreSQL 吧。", "expect": {"key": "stack.database", "value": "postgresql"}}
+{"text": "我们决定还是换回 MySQL，运维熟。", "expect": {"key": "stack.database", "value": "mysql"}}
+{"text": "数据库从 MySQL 迁到 PostgreSQL 了。", "expect": {"key": "stack.database", "value": "postgresql"}}
+{"text": "主语言用 Go，因为要跑在边缘设备上。", "expect": {"key": "stack.language", "value": "go"}}
+{"text": "Web 层基于 FastAPI，别再上 Django。", "expect": {"key": "stack.framework", "value": "fastapi"}}
+{"text": "Node 那边用的是 18。", "expect": {"key": "stack.runtime.version", "value": "node 18"}}
+{"text": "端口定了 8080。", "expect": {"key": "config.port", "value": "8080"}}

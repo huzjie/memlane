@@ -1,0 +1,6 @@
+{"text": "提交信息统一用 Conventional Commits。", "expect": {"key": "workflow.commit.format", "value": "conventional commits"}}
+{"text": "分支命名用 feature/xxx 这种格式。", "expect": {"key": "workflow.branch", "value": "feature/xxx"}}
+{"text": "测试必须要覆盖边界条件。", "expect": {"key": "workflow.test", "value": "覆盖边界条件"}}
+{"text": "项目负责人是 alice。", "expect": {"key": "team.owner", "value": "alice"}}
+{"text": "团队统一用 PyCharm，别装别的。", "expect": {"key": "tool.editor", "value": "pycharm"}}
+{"text": "shell 用 zsh。", "expect": {"key": "tool.shell", "value": "zsh"}}

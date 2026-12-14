@@ -1,0 +1,7 @@
+{"text": "", "expect": null}
+{"text": "。。。", "expect": null}
+{"text": "a", "expect": null}
+{"text": "我的邮箱是 bob@example.com。", "expect": {"key": "contact.email", "value": "bob@example.com"}}
+{"text": "这个项目叫 memlane。", "expect": {"key": "entity.name", "value": "memlane"}}
+{"text": "别。", "expect": null}
+{"text": "以后都别用中文，用英文。", "expect": {"key": "pref.language.avoid.code", "value": "en"}}

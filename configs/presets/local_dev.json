@@ -1,0 +1,10 @@
+{
+  "name": "local_dev",
+  "title": "本地开发档",
+  "description": "最吵的日志、最松的校验。开发时希望看到全部原始记录和丢弃原因，宁可多打印也不要静默失败。",
+  "weights": {"relevance": 0.65, "decay": 0.25, "claim": 0.10},
+  "recall": {"budget_tokens": 2000, "limit": 20, "claim_budget_ratio": 0.35, "strategy": "hybrid"},
+  "decay": {"kind": "exponential", "half_life_seconds": 604800, "floor": 0.05},
+  "gc": {"orphan_grace_seconds": 3600, "keep_recent_per_scope": 50, "dry_run": true},
+  "verbose": true
+}

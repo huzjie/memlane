@@ -1,0 +1,10 @@
+{
+  "name": "batch_pipeline",
+  "title": "批处理流水线档",
+  "description": "大批量写入 + 高召回 + 低交互。给离线语料入库、日志摘要这类场景：一次写几千条原子，召回偏向覆盖而不是精准。",
+  "weights": {"relevance": 0.70, "decay": 0.20, "claim": 0.10},
+  "recall": {"budget_tokens": 3000, "limit": 30, "claim_budget_ratio": 0.20, "strategy": "hybrid"},
+  "decay": {"kind": "power", "half_life_seconds": 5184000, "floor": 0.08},
+  "gc": {"orphan_grace_seconds": 1209600, "keep_recent_per_scope": 500, "dry_run": true},
+  "batch_size": 500
+}

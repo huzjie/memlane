@@ -1,0 +1,60 @@
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: \.md$
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-json
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: ["--maxkb=512"]
+      - id: debug-statements
+      - id: mixed-line-ending
+        args: ["--fix=lf"]
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.6.9
+    hooks:
+      - id: ruff
+        args: [--fix, --line-length=100]
+        files: ^memlane/
+      - id: ruff
+        args: [--line-length=120]
+        files: ^(tests|examples|tools)/
+
+  - repo: local
+    hooks:
+      # These four are the project's structural contracts. They are cheap and
+      # they catch the failure mode that costs the most: a silent regression
+      # in a constraint nobody is watching.
+      - id: memlane-no-third-party-deps
+        name: no third-party imports
+        entry: python tools/check_deps.py
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: memlane-layer-direction
+        name: layer dependency direction
+        entry: python tools/check_layers.py
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: memlane-presets
+        name: presets load and are distinct
+        entry: python tools/check_presets.py
+        language: system
+        pass_filenames: false
+        always_run: true
+        files: ^configs/presets/
+
+      - id: memlane-no-bare-print
+        name: no bare print in library code
+        entry: python -c "import pathlib,sys;bad=[(p,n) for p in pathlib.Path('memlane').rglob('*.py') if p.name!='__init__.py' and p.parts[1]!='cli' for n,l in enumerate(p.read_text(encoding='utf-8').splitlines(),1) if l.strip().startswith('print(')];print('\n'.join('%s:%d'%b for b in bad)) if bad else None;sys.exit(1 if bad else 0)"
+        language: system
+        pass_filenames: false
+        always_run: true

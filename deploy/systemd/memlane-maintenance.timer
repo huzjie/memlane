@@ -1,0 +1,11 @@
+[Unit]
+Description=Run memlane maintenance hourly
+
+[Timer]
+# 每小时第 17 分跑，避开整点的其他定时任务
+OnCalendar=*:17
+Persistent=true
+RandomizedDelaySec=30
+
+[Install]
+WantedBy=timers.target
